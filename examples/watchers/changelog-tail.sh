@@ -4,7 +4,7 @@
 # The other side appends a short entry there after each change; your hook then shows it.
 set -u
 file=${1:?changelog path}
-state=${XDG_STATE_HOME:-$HOME/.local/state}/claude-bridge/watch-$(printf '%s' "$file" | cksum | cut -d' ' -f1)
+state=${XDG_STATE_HOME:-$HOME/.local/state}/llm-bridge/watch-$(printf '%s' "$file" | cksum | cut -d' ' -f1)
 mkdir -p "$(dirname "$state")"
 size=$(wc -c < "$file" 2>/dev/null || echo 0)
 last=$(cat "$state" 2>/dev/null || echo "$size")

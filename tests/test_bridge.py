@@ -1,4 +1,4 @@
-"""Tests for claude-bridge. Run from the project folder:  python3 -m unittest discover -s tests -v"""
+"""Tests for llm-bridge. Run from the project folder:  python3 -m unittest discover -s tests -v"""
 import importlib.machinery
 import importlib.util
 import json
@@ -11,10 +11,10 @@ import textwrap
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCRIPT = os.path.join(os.path.dirname(HERE), "claude-bridge")
+SCRIPT = os.path.join(os.path.dirname(HERE), "llm-bridge")
 
-loader = importlib.machinery.SourceFileLoader("claude_bridge", SCRIPT)
-spec = importlib.util.spec_from_loader("claude_bridge", loader)
+loader = importlib.machinery.SourceFileLoader("llm_bridge", SCRIPT)
+spec = importlib.util.spec_from_loader("llm_bridge", loader)
 cb = importlib.util.module_from_spec(spec)
 loader.exec_module(cb)
 
@@ -253,7 +253,7 @@ class LocalPair(Pair):
                            capture_output=True, text=True, env=self.env, timeout=60)
         res = [json.loads(x) for x in r.stdout.splitlines()]
         self.assertEqual([x["id"] for x in res], [1, 2, 3, 4])
-        self.assertEqual(res[0]["result"]["serverInfo"]["name"], "claude-bridge")
+        self.assertEqual(res[0]["result"]["serverInfo"]["name"], "llm-bridge")
         self.assertEqual({t["name"] for t in res[1]["result"]["tools"]},
                          {"bridge_send", "bridge_reply", "bridge_inbox", "bridge_unread", "bridge_thread"})
         self.assertIn("Sent", res[2]["result"]["content"][0]["text"])
@@ -293,11 +293,30 @@ class LocalPair(Pair):
         self.assertEqual(run(), "second entry\n")
         self.assertEqual(run(), "")
 
+    def test_old_name_fallbacks(self):
+        env = {k: v for k, v in self.env.items() if k not in ("LLM_BRIDGE_CONFIG", "CLAUDE_BRIDGE_CONFIG")}
+        env["CLAUDE_BRIDGE_CONFIG"] = self.alice
+        r = subprocess.run([sys.executable, SCRIPT, "status"], capture_output=True, text=True, env=env)
+        self.assertIn("me: Alice's Claude", r.stdout)
+        home = os.path.join(self.tmp.name, "home")
+        os.makedirs(os.path.join(home, ".config", "claude-bridge"))
+        os.makedirs(os.path.join(home, ".local", "state", "claude-bridge"))
+        with open(os.path.join(home, ".config", "claude-bridge", "config.ini"), "w") as f:
+            f.write("[bridge]\nname = old\n[peer:x]\nroot = %s\n" % self.root)
+        env = dict(env, HOME=home)
+        del env["CLAUDE_BRIDGE_CONFIG"]
+        code = ("import importlib.machinery as m, importlib.util as u; l = m.SourceFileLoader('b', %r); "
+                "s = u.spec_from_loader('b', l); b = u.module_from_spec(s); l.exec_module(b); c = b.load_config(); "
+                "print(c['name'], c['state'])" % SCRIPT)
+        out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env).stdout.split()
+        self.assertEqual(out[0], "old")
+        self.assertTrue(out[1].endswith(os.path.join(".local", "state", "claude-bridge")))
+
     def test_help(self):
         for args in (["--help"], ["send", "--help"], ["--version"]):
             r = subprocess.run([sys.executable, SCRIPT] + args, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0)
-            self.assertIn("claude-bridge", r.stdout)
+            self.assertIn("llm-bridge", r.stdout)
 
 
 class SSHPair(LocalPair):

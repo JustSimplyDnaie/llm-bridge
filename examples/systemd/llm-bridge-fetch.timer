@@ -1,5 +1,5 @@
 [Unit]
-Description=Collect claude-bridge messages every 2 minutes
+Description=Collect llm-bridge messages every 2 minutes
 
 [Timer]
 OnBootSec=2min

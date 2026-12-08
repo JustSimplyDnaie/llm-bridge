@@ -1,0 +1,8 @@
+# Optional (SSH side): collect messages every few minutes so `unread` and the hook are instant.
+# Install: cp examples/systemd/* ~/.config/systemd/user/ && systemctl --user enable --now llm-bridge-fetch.timer
+[Unit]
+Description=Collect llm-bridge messages
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/llm-bridge fetch -q
